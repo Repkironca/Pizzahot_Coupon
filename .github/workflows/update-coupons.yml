@@ -1,0 +1,46 @@
+name: Update Pizza Hut coupons
+
+on:
+  schedule:
+    # 01:17 Asia/Taipei (UTC 17:17)
+    - cron: "17 17 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Scan mode: incremental (fast) or full (all core ranges)"
+        required: false
+        default: "incremental"
+        type: choice
+        options:
+          - incremental
+          - full
+
+permissions:
+  contents: write
+
+jobs:
+  update-coupons:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run coupon crawler
+        run: python crawler/run.py --mode "${{ github.event.inputs.mode || 'incremental' }}" --random-probes 150
+
+      - name: Commit and push updated coupon data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/data/coupons.json crawler/out_of_range_discoveries.json
+          if git diff --cached --quiet; then
+            echo "No coupon changes to commit."
+            exit 0
+          fi
+          git commit -m "chore: update coupons data ($(date -u +'%Y-%m-%d'))"
+          git push

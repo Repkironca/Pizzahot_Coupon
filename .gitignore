@@ -1,0 +1,15 @@
+# Owner-only private guide (keep strictly local)
+OPERATOR_MANUAL.en.md
+crawler/scan_checkpoint.json
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.tmp

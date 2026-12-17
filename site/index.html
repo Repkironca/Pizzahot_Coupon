@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>必勝客優惠碼｜官網活動與隱藏 5 碼即時查詢</title>
+  <meta name="description" content="整理台灣必勝客最新官網活動與隱藏 5 碼優惠券，支援依個人餐、小比薩、大比薩、副食點心與食材標籤篩選，一鍵複製代碼前往官網點餐。" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="必勝客優惠碼｜官網活動與隱藏 5 碼即時查詢" />
+  <meta property="og:description" content="整理台灣必勝客最新官網活動與隱藏 5 碼優惠券，依餐點大小、價格與口味快速篩選，一鍵複製代碼。" />
+  <meta property="og:locale" content="zh_TW" />
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      "name": "必勝客優惠碼",
+      "inLanguage": "zh-TW",
+      "description": "整理台灣必勝客最新官網活動與隱藏 5 碼優惠券查詢工具"
+    }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <!-- 僅為進站廣告空白佔位載入 23 字子集化雷霆展示字體，主站維持系統原生字體 -->
+  <link
+    href="https://fonts.googleapis.com/css2?family=Reggae+One&family=Noto+Serif+TC:wght@900&text=%E5%89%B5%E4%BD%9C%E8%80%85%E8%AA%8D%E7%82%BA%E9%80%99%E8%A3%A1%E6%87%89%E8%A9%B2%E6%94%BE%E4%B8%80%E5%80%8B%E5%BB%A3%E5%91%8A%EF%BC%8C%E4%BD%86%E5%A5%B9%E9%82%84%E6%B2%92%E6%89%BE%E5%88%B0%EF%BC%9A%EF%BC%88&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./styles.css" />
+  <script src="./ad-config.js" defer></script>
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">跳到優惠券清單</a>
+
+  <header class="topbar">
+    <div class="container topbar__inner">
+      <h1 class="brand">
+        <a href="./index.html"><span class="brand__ph">必勝客</span><span class="brand__rest">優惠碼</span></a>
+      </h1>
+
+      <div class="search-box">
+        <svg class="search-box__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <path d="M20 20l-4-4" stroke-linecap="round" />
+        </svg>
+        <input
+          id="search-input"
+          type="search"
+          autocomplete="off"
+          placeholder="搜尋代碼、口味、合作銀行或副食"
+          aria-label="搜尋代碼、口味、合作銀行或副食"
+        />
+      </div>
+
+      <button type="button" id="favorites-toggle" class="fav-filter-btn" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M6 4h12v16l-6-4-6 4V4z" stroke-linejoin="round" />
+        </svg>
+        <span>收藏 (<span id="fav-count">0</span>)</span>
+      </button>
+    </div>
+  </header>
+
+  <section class="filter-bar" aria-label="篩選與排序">
+    <div class="container filter-bar__inner">
+      <nav class="size-tabs" aria-label="餐點分類">
+        <button type="button" class="size-tab is-active" data-size="all" aria-pressed="true">全部</button>
+        <button type="button" class="size-tab" data-size="個人餐" aria-pressed="false">個人餐</button>
+        <button type="button" class="size-tab" data-size="小比薩" aria-pressed="false">小比薩</button>
+        <button type="button" class="size-tab" data-size="大比薩" aria-pressed="false">大比薩</button>
+        <button type="button" class="size-tab" data-size="副食點心" aria-pressed="false">副食點心</button>
+      </nav>
+
+      <div class="filter-bar__controls">
+        <div class="tag-group" role="group" aria-label="餐點篩選">
+          <label class="hidden-check">
+            <input type="checkbox" id="hidden-only-checkbox" />
+            <span>只看隱藏碼</span>
+          </label>
+          <span class="tag-sep" aria-hidden="true"></span>
+          <button type="button" class="tag-btn" data-tag="副食" aria-pressed="false">副食</button>
+          <button type="button" class="tag-btn" data-tag="飲料" aria-pressed="false">飲料</button>
+          <button type="button" class="tag-btn" data-tag="烤雞" aria-pressed="false">烤雞</button>
+          <button type="button" class="tag-btn" data-tag="雞軟骨" aria-pressed="false">雞軟骨</button>
+          <button type="button" class="tag-btn" data-tag="QQ球" aria-pressed="false">QQ球</button>
+          <button type="button" class="tag-btn" data-tag="章魚燒" aria-pressed="false">章魚燒</button>
+          <button type="button" class="tag-btn" data-tag="素食" aria-pressed="false">素食</button>
+          <button type="button" class="tag-btn" data-tag="買一送一" aria-pressed="false">買一送一</button>
+        </div>
+
+        <div class="filter-tools">
+          <label class="sr-only" for="budget-select">金額上限</label>
+          <select id="budget-select" class="tool-select" aria-label="金額上限">
+            <option value="all">不限金額</option>
+            <option value="150">$150 以下</option>
+            <option value="300">$300 以下</option>
+            <option value="500">$500 以下</option>
+            <option value="800">$800 以下</option>
+          </select>
+
+          <label class="sr-only" for="sort-select">排序方式</label>
+          <select id="sort-select" class="tool-select" aria-label="排序方式">
+            <option value="discount">折扣低到高</option>
+            <option value="price-asc">價格低到高</option>
+            <option value="price-desc">價格高到低</option>
+            <option value="savings-desc">省最多</option>
+            <option value="code-asc">代碼順序</option>
+          </select>
+
+          <span id="updated-at" class="updated-at" hidden></span>
+          <span id="result-count" class="result-count">載入中</span>
+          <button type="button" id="reset-filters-btn" class="reset-btn" hidden>重設</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <main id="main-content" class="container page-body">
+    <div id="loading-state" class="loading-state">正在載入最新優惠券…</div>
+
+    <div id="error-state" class="empty-state" hidden>
+      <p class="empty-state__title">優惠券資料載入失敗，請檢查連線或以網頁伺服器開啟。</p>
+      <button type="button" id="retry-load-btn" class="empty-state__btn">重新載入</button>
+    </div>
+
+    <div id="coupon-list" class="deal-grid" role="list"></div>
+
+    <div id="load-more-wrap" class="load-more-wrap" hidden>
+      <button type="button" id="load-more-btn" class="load-more-btn"></button>
+    </div>
+
+    <div id="empty-state" class="empty-state" hidden>
+      <p class="empty-state__title">找不到符合的優惠券</p>
+      <button type="button" id="empty-reset-btn" class="empty-state__btn">重設篩選</button>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container site-footer__inner">
+      <p>資料整理自台灣必勝客官網，實際價格與供應以門市及官網為準。</p>
+      <div class="footer-links">
+        <a href="./privacy.html" class="footer-link">隱私權政策</a>
+        <button type="button" id="replay-ad-btn" class="footer-link-btn">預覽進站廣告</button>
+      </div>
+    </div>
+  </footer>
+
+  <div id="sr-status" class="sr-only" aria-live="polite"></div>
+
+  <dialog id="ad-modal" class="site-modal site-modal--ad" closedby="any" aria-labelledby="ad-modal-title">
+    <div class="modal__shell">
+      <div class="modal__header">
+        <h2 id="ad-modal-title" class="modal__title modal__title--ad">廣告</h2>
+        <form method="dialog" class="modal__close-form">
+          <button type="submit" class="modal__close-btn" autofocus aria-label="關閉廣告">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M18 6L6 18M6 6l12 12" stroke-linecap="round" />
+            </svg>
+          </button>
+        </form>
+      </div>
+
+      <div id="ad-modal-slot"></div>
+
+      <form method="dialog" class="ad-modal__footer">
+        <button type="submit" class="ad-modal__cta">關閉</button>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog id="detail-modal" class="site-modal site-modal--detail" closedby="any" aria-labelledby="detail-modal-title">
+    <div class="modal__shell">
+      <div class="modal__header">
+        <h2 id="detail-modal-title" class="modal__title"></h2>
+        <form method="dialog" class="modal__close-form">
+          <button type="submit" class="modal__close-btn" autofocus aria-label="關閉明細">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M18 6L6 18M6 6l12 12" stroke-linecap="round" />
+            </svg>
+          </button>
+        </form>
+      </div>
+
+      <div id="detail-modal-body" class="detail-modal__body"></div>
+      <div id="detail-modal-footer" class="detail-modal__footer"></div>
+    </div>
+  </dialog>
+</body>
+</html>
