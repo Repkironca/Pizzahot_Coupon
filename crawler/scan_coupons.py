@@ -455,14 +455,16 @@ def _build_core_targets(mode: str, existing_codes: set[str], official_codes: set
         for c in existing_codes:
             if c.isdigit() and len(c) == 5:
                 pref = int(c[:2])
-                by_prefix[pref] = max(by_prefix.get(pref, pref * 1000), int(c))
+                by_prefix[pref] = max(by_prefix.get(pref, pref * 1000 - 1), int(c))
         for pref in TRAILING_PREFIXES:
-            head_start = pref * 1000
-            head_end = min(pref * 1000 + 999, by_prefix.get(pref, pref * 1000) + 120)
-            targets.update(range(head_start, head_end + 1))
-        targets.update(range(15590, 15851))
-        targets.update(range(17000, 17051))
-        targets.update(range(27000, 27051))
+            block_max = pref * 1000 + 999
+            if pref in by_prefix:
+                tail_start = by_prefix[pref] + 1
+                tail_end = min(block_max, tail_start + 49)
+                if tail_start <= tail_end:
+                    targets.update(range(tail_start, tail_end + 1))
+            else:
+                targets.update(range(pref * 1000, pref * 1000 + 30))
 
     return [f"{n:05d}" for n in sorted(targets)]
 
@@ -541,6 +543,7 @@ def run_scan(
 
     if ckpt is None:
         official_map = fetch_official_promos()
+        time.sleep(2.5)
         core_targets = _build_core_targets(mode, set(existing_by_code.keys()), set(official_map.keys()))
         sentinel_targets = _select_out_of_range_probes(set(core_targets), random_probes)
         ckpt = {

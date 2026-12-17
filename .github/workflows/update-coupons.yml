@@ -14,6 +14,11 @@ on:
         options:
           - incremental
           - full
+      smoke:
+        description: "Cloud smoke test (check only 60 M1 codes to test IP pacing cleanly)"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -23,15 +28,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
       - name: Run coupon crawler
-        run: python crawler/run.py --mode "${{ github.event.inputs.mode || 'incremental' }}" --random-probes 150
+        env:
+          SMOKE: ${{ github.event.inputs.smoke }}
+          MODE: ${{ github.event.inputs.mode || 'incremental' }}
+        run: |
+          MAX_ARG=""
+          if [ "$SMOKE" = "true" ]; then
+            MAX_ARG="--max-m1 60"
+          fi
+          python crawler/run.py --mode "$MODE" --random-probes 150 --m1-workers 1 --m1-delay 2.2 --m1-jitter 1.8 --m1-break-every 50 --m1-break-sec 30 --step2-delay 2.2 --step2-jitter 1.8 --step2-break-every 40 --step2-break-sec 30 $MAX_ARG
 
       - name: Commit and push updated coupon data
         run: |
