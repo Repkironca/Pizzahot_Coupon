@@ -70,6 +70,7 @@ function buildSearchText(coupon) {
     coupon.code,
     coupon.title,
     coupon.partner,
+    coupon.itemsSummary,
     coupon.formula,
     coupon.description,
     Array.isArray(coupon.tags) ? coupon.tags.join(' ') : ''
@@ -167,6 +168,9 @@ function renderCard(coupon, index) {
   const codeEscaped = escapeHtml(coupon.code);
   const titleEscaped = escapeHtml(coupon.title);
   const loadingAttr = index < 6 ? 'eager' : 'lazy';
+  const itemsHtml = coupon.itemsSummary
+    ? `<p class="deal-card__items">${escapeHtml(coupon.itemsSummary)}</p>`
+    : '';
 
   return `
     <article class="deal-card" role="listitem">
@@ -211,6 +215,7 @@ function renderCard(coupon, index) {
           <span class="deal-card__partner">${escapeHtml(coupon.partner || '')}</span>
         </div>
 
+        ${itemsHtml}
         <p class="deal-card__formula">${escapeHtml(coupon.formula || coupon.description || '')}</p>
 
         <div class="deal-card__price-row">
@@ -565,6 +570,9 @@ function openDetailModal(code) {
   const deliveryHtml = coupon.delivery
     ? `<span class="detail-summary__delivery">${escapeHtml(coupon.delivery)}</span>`
     : '';
+  const itemsHtml = coupon.itemsSummary
+    ? `<p class="detail-summary__items">${escapeHtml(coupon.itemsSummary)}</p>`
+    : '';
 
   bodyEl.innerHTML = `
     <div class="detail-summary">
@@ -582,6 +590,7 @@ function openDetailModal(code) {
           <span>代碼 ${escapeHtml(coupon.code)}</span>
           ${deliveryHtml}
         </div>
+        ${itemsHtml}
         <div class="detail-summary__pricing">
           ${renderPricingHtml(coupon, 'deal-card__price', 'deal-card__msrp', 'deal-card__discount')}
         </div>

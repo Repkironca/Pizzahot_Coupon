@@ -361,6 +361,254 @@ def _extract_tags(combined: str) -> list[str]:
     return tags
 
 
+ITEMS_CN_NUM = {"一": 1, "二": 2, "兩": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
+ITEMS_SIDE_KW = (
+    "烤雞", "腿排", "雞軟骨", "薯金幣", "QQ球", "鱈魚塊", "芝心腸", "蝦球",
+    "雞柳條", "嫩雞球", "雞球", "樂事", "甜不辣", "杏鮑菇", "豬肉條", "海鮮煎餅",
+    "煎餅", "起司塔", "副食", "點心", "蛋撻", "巴斯克", "洋蔥圈", "薯條", "起司條",
+)
+ITEMS_DRINK_KW = (
+    "可樂", "七喜", "雪碧", "原萃", "綠茶", "紅茶", "柚茶", "玉米濃湯", "濃湯", "飲品", "飲料",
+)
+ITEMS_PASTA_KW = ("筆管麵", "起司麵", "彩蔬麵", "義大利麵", "千層麵")
+ITEMS_RICE_KW = ("燉飯", "紙包飯")
+ITEMS_PLATTER_KW = ("拼盤",)
+ITEMS_ORDER = [
+    "火山熔岩大披薩", "芝心大披薩", "薄脆大披薩", "鬆厚大披薩", "大披薩",
+    "芝心小披薩", "薄脆小披薩", "鬆厚小披薩", "小披薩",
+    "個人薄披薩", "個人軟歐披薩", "芝心個人披薩", "鬆厚個人披薩", "個人披薩",
+    "鬆厚披薩", "披薩",
+    "筆管麵", "義大利麵", "燉飯", "麵或飯",
+    "拼盤",
+    "附餐", "附餐或飲料", "飲料",
+]
+
+
+def _to_item_qty(token: str) -> int:
+    return int(token) if token.isdigit() else ITEMS_CN_NUM.get(token, 1)
+
+
+def _split_top_level_clauses(text: str) -> list[str]:
+    """Split on top-level '+'/'＋' outside brackets so nested flavor lists stay intact."""
+    parts: list[str] = []
+    buf: list[str] = []
+    depth = 0
+    for ch in text:
+        if ch in "(（{「":
+            depth += 1
+            buf.append(ch)
+        elif ch in ")）}」":
+            depth = max(0, depth - 1)
+            buf.append(ch)
+        elif ch in "+＋" and depth == 0:
+            part = "".join(buf).strip()
+            if part:
+                parts.append(part)
+            buf = []
+        else:
+            buf.append(ch)
+    tail = "".join(buf).strip()
+    if tail:
+        parts.append(tail)
+    return parts
+
+
+def _classify_item_clause(clause: str) -> tuple[str | None, int]:
+    """Classify a single normalized clause into (canonical_item_label, quantity)."""
+    c = clause.strip(" 、，,。;；-－—:")
+    if not c:
+        return None, 0
+
+    c_head = re.split(r"[:：]", c, maxsplit=1)[0]
+    c_head_no_sausage = c_head.replace("芝心腸", "")
+    is_pizza = bool(
+        re.search(r"比薩|披薩|Flatzz", c_head, re.IGNORECASE)
+        or re.search(r"(?:13|10|9|九|6)吋\s*(?:鬆厚|芝心|薄脆|軟歐)", c_head_no_sausage)
+        or re.search(r"個人薄(?:比薩|披薩)|Flatzz", c, re.IGNORECASE)
+    )
+
+    if is_pizza:
+        size = None
+        if re.search(r'13吋|13"|大比薩|大披薩|大鬆厚|大芝心', c_head_no_sausage):
+            size = "大"
+        elif re.search(r"10吋|9吋|九吋|小比薩|小披薩|小鬆厚|小芝心", c_head_no_sausage):
+            size = "小"
+        elif re.search(r"6吋|個人|獨享|Flatzz", c, re.IGNORECASE):
+            size = "個人"
+        elif re.search(r"13吋|大比薩|大披薩", c):
+            size = "大"
+        elif re.search(r"10吋|9吋|九吋|小比薩|小披薩", c):
+            size = "小"
+        elif re.search(r"6吋|個人|Flatzz", c, re.IGNORECASE):
+            size = "個人"
+
+        crust = ""
+        if "火山" in c_head_no_sausage or "熔岩" in c_head_no_sausage:
+            crust = "火山熔岩"
+        elif "芝心" in c_head_no_sausage:
+            crust = "芝心"
+        elif "Flatzz" in c or "個人薄" in c or "義式薄" in c or "薄脆" in c_head_no_sausage:
+            crust = "薄" if size == "個人" else "薄脆"
+        elif "軟歐" in c_head_no_sausage:
+            crust = "軟歐"
+        elif "鬆厚" in c_head_no_sausage:
+            crust = "鬆厚"
+
+        if size == "個人" and crust in ("薄", "軟歐"):
+            label = f"個人{crust}披薩"
+        elif size:
+            label = f"{crust}{size}披薩"
+        else:
+            label = f"{crust}披薩"
+
+        qty = 1
+        m_qty = re.search(r"(?:買|送|指定|任選|單點)?\s*([1-9一二兩三四五六七八九])\s*(?:個|份)(?!\s*(?:選|區))", c_head)
+        if m_qty:
+            qty = _to_item_qty(m_qty.group(1))
+        else:
+            m_qty2 = re.search(r"(?:比薩|披薩|自由選)[^\d一二兩三四五六七八九]{0,8}([1-9一二兩三四五六七八九])\s*個", c_head)
+            if m_qty2:
+                qty = _to_item_qty(m_qty2.group(1))
+
+        m_choice = re.search(r"[\(（\{]?(?:口味)?\d*\s*選\s*(\d+)|任選\s*(\d+)\s*個", c_head)
+        if m_choice:
+            k = int(m_choice.group(1) or m_choice.group(2))
+            if k > qty:
+                qty = k
+
+        zones_in_head = re.findall(r"[A-D]區?", c_head)
+        if len(zones_in_head) >= 2 and re.search(r"各(?:區)?(?:任)?選?\s*1\s*個", c_head) and qty == 1:
+            qty = len(zones_in_head)
+
+        return label, qty
+
+    has_platter = any(k in c for k in ITEMS_PLATTER_KW)
+    has_pasta = any(k in c for k in ITEMS_PASTA_KW)
+    has_rice = any(k in c for k in ITEMS_RICE_KW)
+    has_side = any(k in c for k in ITEMS_SIDE_KW)
+    has_drink = any(k in c for k in ITEMS_DRINK_KW)
+
+    qty = 1
+    m_sel = re.search(r"(?:副食|飲品|飲料|點心|口味)?\s*\d+\s*選\s*(\d+)", c)
+    m_any = re.search(r"任選\s*(\d+)\s*(?:個|份|瓶|罐|杯)", c)
+    if m_sel:
+        qty = int(m_sel.group(1))
+    elif m_any:
+        qty = int(m_any.group(1))
+    else:
+        m_unit = re.match(r"^(?:買|送|單點|加購)?\s*([2-9])\s*(?:份|瓶|罐)", c)
+        if m_unit and "、" not in c:
+            qty = int(m_unit.group(1))
+
+    if has_platter and not (has_side or has_drink or has_pasta or has_rice):
+        return "拼盤", qty
+    if (has_pasta or has_rice) and not (has_side or has_drink):
+        if has_pasta and has_rice:
+            return "麵或飯", qty
+        if has_pasta:
+            return ("筆管麵" if "筆管麵" in c and "起司麵" not in c and "彩蔬麵" not in c else "義大利麵"), qty
+        return "燉飯", qty
+    if has_side and has_drink:
+        return "附餐或飲料", qty
+    if has_platter and has_side:
+        return "拼盤", qty
+    if has_side:
+        return "附餐", qty
+    if has_drink:
+        return "飲料", qty
+
+    return None, 0
+
+
+def _normalize_item_segment(seg: str) -> list[str]:
+    """Strip price/channel wrappers and split top-level item clauses."""
+    s = re.sub(r"^(?:小比薩套餐\s*)?(?:套餐說明[:：]\s*)?", "", seg)
+    s = re.sub(r"^\(可自費外送費\)\s*", "", s)
+    s = re.sub(r"^(?:外帶\s*/\s*外送|外送\s*/\s*外帶|外帶|外送|限時折扣！)\s*[-－—]?\s*", "", s)
+    s = re.sub(r"^\(可自費外送費\)\s*", "", s)
+    s = re.sub(r"^\(部分商品限量供應售完為止\)\s*", "", s)
+    s = re.sub(r"[+＋]\s*(?:NT)?\$?\s*\d+\s*元?\s*(?:即可獲得|即享|加購)", " + ", s)
+    s = re.sub(
+        r"(?:[=＝]\s*(?:此套餐合計|套餐合計特價|超特價|特價合計|優惠價|特價)?\s*|[-－—]\s*(?:超特價|特價合計|優惠價|特價)\s*|此套餐\$?合計\s*|(?<!\d)特價\s*)(?:NT)?\$?\s*[\d,]+\s*元?起?[！!]?(?:\s*[\(（\{][^\)）\}]*(?:原價|最高價值|最高市值|原值|現省|再省|省\$|省NT)[^\)）\}]*[\)）\}])*",
+        " ",
+        s,
+    )
+    s = re.sub(r"[\(（\{][^\)）\}]*(?:原價|最高價值|最高市值|原值|現省|再省|省\$|省NT)[^\)）\}]*[\)）\}]", " ", s)
+    s = re.sub(r"[，,\s]*(?:特價)?\s*(?:NT)?\$?\s*[\d,]+\s*元?起[！!]?", " ", s)
+    s = re.sub(r"(?:再加碼贈送|再加碼送|加碼贈送|加碼送|再贈送|再送)(?:\s*\d+選\d+\s*)?[:：]?", " + ", s)
+    s = re.sub(r"(?<!外)\s+送\s*", " + ", s)
+    s = re.sub(r"(?<=比薩)送", " + ", s)
+    s = re.sub(r"(?<=披薩)送", " + ", s)
+    return _split_top_level_clauses(s)
+
+
+def _extract_items_summary(cleaned_desc: str, title: str = "") -> str:
+    """Summarize coupon entitlements into concise item*qty tokens."""
+    lines = [ln.strip() for ln in cleaned_desc.splitlines() if ln.strip() and not ln.strip().startswith("*")]
+    text = " ".join(lines)
+    text = re.sub(r"第一個大比薩限定.*$", "", text)
+
+    # Protect zone joins, promo '1+1' labels, and unparenthesized half-and-half flavor combos.
+    text = re.sub(r"([A-D]區?)\s*[+＋]\s*(?=[A-D](?:區|\b|[^A-Za-z]))", r"\1&", text)
+    text = re.sub(r"(?:小比薩|大比薩|個人比薩)\s*1\s*[+＋]\s*1\s*", "", text)
+    text = re.sub(r"(和風章魚燒|松露蕈菇起司丁|超級總匯)\s*[+＋]\s*(鐵板雙牛|日式照燒雞)", r"\1&\2", text)
+
+    zone_splits = list(re.finditer(r"(?<![A-D&+＋\(（])([A-D藍紅黃綠白]區)(?=\s*(?:\d+[個份]|\d+選\d|[\(（:]|[:：]|選\d|飲品|副食))", text))
+    real_zones = [
+        m for m in zone_splits
+        if not text[m.end():m.end() + 12].startswith(("&", "+", "＋", "各"))
+    ]
+
+    clauses_text = text
+    zone_clauses: list[str] = []
+    if real_zones:
+        header = text[:real_zones[0].start()].strip()
+        z_segs = [
+            text[m.start():(real_zones[idx + 1].start() if idx + 1 < len(real_zones) else len(text))].strip()
+            for idx, m in enumerate(real_zones)
+        ]
+        header_has_item = bool(re.search(r"比薩|披薩|筆管麵|燉飯|拼盤|腿排|雞軟骨|烤雞|QQ球|薯金幣|可樂", header))
+        stripped_zones = [re.sub(r"^[A-D藍紅黃綠白]區\s*[:：]?\s*", "", z) for z in z_segs]
+        zones_have_items = any(
+            re.search(r"比薩|披薩|副食|飲品|飲料|筆管麵|燉飯|拼盤", re.split(r"[:：]", z, maxsplit=1)[0])
+            for z in stripped_zones
+        )
+        all_zones_define_items = len(stripped_zones) >= 2 and all(
+            re.search(r"^\d+\s*[個份]|^(?:飲品|副食|飲料)", z)
+            for z in stripped_zones
+        )
+        if (zones_have_items and not header_has_item) or all_zones_define_items:
+            zone_clauses = stripped_zones
+            clauses_text = ""
+        else:
+            clauses_text = header
+
+    raw_clauses: list[str] = []
+    for zc in zone_clauses:
+        raw_clauses.extend(_normalize_item_segment(zc))
+    if clauses_text:
+        raw_clauses.extend(_normalize_item_segment(clauses_text))
+
+    counts: dict[str, int] = {}
+    for cl in raw_clauses:
+        label, qty = _classify_item_clause(cl)
+        if label:
+            counts[label] = counts.get(label, 0) + qty
+
+    parts = [f"{k}*{counts[k]}" for k in ITEMS_ORDER if k in counts]
+    parts.extend(f"{k}*{v}" for k, v in counts.items() if k not in ITEMS_ORDER)
+    if parts:
+        return "、".join(parts)
+
+    if "買大送大" in title:
+        return "大披薩*2"
+    if "買大送小" in title:
+        return "大披薩*1、小披薩*1"
+    if "買小送小" in title:
+        return "小披薩*2"
+    return ""
+
+
 def _summarize_formula(cleaned_desc: str, title: str) -> str:
     single = cleaned_desc.replace("\n", " ").strip()
     single = re.sub(r"^\(可自費外送費\)", "", single).strip()
@@ -419,6 +667,7 @@ def parse_coupon_html(
     delivery = _detect_delivery(combined)
     tags = _extract_tags(f"{title} {cleaned_desc}")
     formula = _summarize_formula(cleaned_desc, title)
+    items_summary = _extract_items_summary(cleaned_desc, title)
 
     official_img = official_info.get("image") if official_info else None
     og_img = og_m.group(1) if og_m else None
@@ -436,6 +685,7 @@ def parse_coupon_html(
         "msrp": msrp,
         "image": image,
         "formula": formula,
+        "itemsSummary": items_summary,
         "description": cleaned_desc or title,
         "tags": tags,
     }
