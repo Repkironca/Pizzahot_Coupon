@@ -275,11 +275,20 @@ def _clean_text(raw_html: str) -> str:
     return "\n".join(ln for ln in lines if ln)
 
 
+def _format_readable_desc(text: str) -> str:
+    """Replace '或' item separators with enumeration commas and break out A/B/C zones."""
+    out = re.sub(r"\s*或+(?!(?:者|許|可|於|由|依|以))\s*", "、", text)
+    out = re.sub(r"、{2,}", "、", out)
+    out = re.sub(r"(?<!\n)[ \t]*([A-C]區[（(])", r"\n\1", out)
+    return re.sub(r"\s*\n+\s*", "\n", out).strip(" \t\n;；，,、")
+
+
 def _strip_boilerplate(text: str) -> str:
     out = text
     for pat in BOILERPLATE_PATTERNS:
         out = re.sub(pat, "", out)
-    return re.sub(r"\s*\n+\s*", "\n", out).strip(" \t\n;；，,")
+    out = re.sub(r"\s*\n+\s*", "\n", out).strip(" \t\n;；，,")
+    return _format_readable_desc(out)
 
 
 def _clean_title(code: str, raw_h1: str) -> str:
