@@ -443,9 +443,14 @@ function setupModalBehavior(dialog, onClosed) {
 
 function getAdConfig() {
   const cfg = window.PIZZAHOT_AD_CONFIG || {};
+  const mode =
+    cfg.displayMode === 'once' || cfg.displayMode === 'cooldown'
+      ? cfg.displayMode
+      : 'every-load';
   return {
     enabled: cfg.enabled !== false,
-    cooldownHours: Number(cfg.cooldownHours || 0),
+    displayMode: mode,
+    cooldownHours: Number(cfg.cooldownHours || 24),
     imageUrl: typeof cfg.imageUrl === 'string' ? cfg.imageUrl.trim() : '',
     targetUrl: typeof cfg.targetUrl === 'string' ? cfg.targetUrl.trim() : '',
     altText: cfg.altText || '推薦優惠活動',
@@ -458,11 +463,12 @@ function shouldShowAdOnLoad(cfg) {
   const params = new URLSearchParams(window.location.search);
   if (params.get('preview_ad') === '1') return true;
   if (!cfg.enabled) return false;
+  if (cfg.displayMode === 'every-load') return true;
 
   try {
     const saved = localStorage.getItem(AD_DISMISSED_AT_KEY);
     if (!saved) return true;
-    if (cfg.cooldownHours <= 0) return false;
+    if (cfg.displayMode === 'once') return false;
     const elapsedMs = Date.now() - Number(saved);
     return !Number.isFinite(elapsedMs) || elapsedMs >= cfg.cooldownHours * 3600_000;
   } catch {
@@ -498,6 +504,8 @@ function initAdModal() {
   renderAdContent(cfg);
 
   setupModalBehavior(dialog, () => {
+    const latestCfg = getAdConfig();
+    if (latestCfg.displayMode === 'every-load') return;
     try {
       localStorage.setItem(AD_DISMISSED_AT_KEY, String(Date.now()));
     } catch {
@@ -508,6 +516,23 @@ function initAdModal() {
   if (shouldShowAdOnLoad(cfg)) {
     dialog.showModal();
   }
+
+  // 離開頁面後按「上一頁」從 bfcache 恢復時，重新顯示進站廣告
+  window.addEventListener('pageshow', (event) => {
+    if (!event.persisted) return;
+    const latestCfg = getAdConfig();
+    const detailDialog = document.getElementById('detail-modal');
+    if (
+      latestCfg.enabled &&
+      latestCfg.displayMode === 'every-load' &&
+      !dialog.open &&
+      !detailDialog?.open
+    ) {
+      renderAdContent(latestCfg);
+      dialog.removeAttribute('data-closing');
+      dialog.showModal();
+    }
+  });
 
   document.getElementById('replay-ad-btn')?.addEventListener('click', () => {
     try {
