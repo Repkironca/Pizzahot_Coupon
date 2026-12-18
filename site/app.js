@@ -79,10 +79,10 @@ function buildSearchText(coupon) {
     .toLowerCase();
 }
 
-function matchesSelectedTags(coupon, searchableText) {
+function matchesSelectedTags(coupon) {
   const tags = Array.isArray(coupon.tags) ? coupon.tags : [];
   for (const tag of state.tags) {
-    if (!tags.includes(tag) && !searchableText.includes(tag.toLowerCase())) {
+    if (!tags.includes(tag)) {
       return false;
     }
   }
@@ -98,9 +98,11 @@ function getFilteredCoupons() {
     if (state.budget !== 'all' && c.price > Number(state.budget)) return false;
     if (state.favoritesOnly && !state.favorites.has(c.code)) return false;
 
-    const searchableText = buildSearchText(c);
-    if (q && !searchableText.includes(q)) return false;
-    if (!matchesSelectedTags(c, searchableText)) return false;
+    if (q) {
+      const searchableText = buildSearchText(c);
+      if (!searchableText.includes(q)) return false;
+    }
+    if (!matchesSelectedTags(c)) return false;
 
     return true;
   });

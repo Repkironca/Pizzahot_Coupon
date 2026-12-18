@@ -340,23 +340,34 @@ def _detect_delivery(combined: str) -> str:
     return "外帶/外送"
 
 
-def _extract_tags(combined: str) -> list[str]:
+def _extract_tags(combined: str, items_summary: str = "") -> list[str]:
+    clean = (
+        combined
+        .replace("BBQ黃金嫩雞", "")
+        .replace("義式培根薯金幣", "")
+        .replace("白醬炭烤雞肉筆管麵", "")
+        .replace("炭烤雞肉筆管麵", "")
+    )
     tags: list[str] = []
-    if any(k in combined for k in ("薯金幣", "雞軟骨", "雞球", "芝心腸", "腿排", "烤雞", "QQ球", "鱈魚塊", "甜不辣", "杏鮑菇", "副食", "點心", "拼盤", "蛋撻", "玉米濃湯", "酥炸")):
+    if ("附餐" in items_summary or "拼盤" in items_summary) if items_summary else any(
+        k in clean for k in ("薯金幣", "雞軟骨", "雞球", "芝心腸", "腿排", "烤雞", "QQ球", "鱈魚塊", "甜不辣", "杏鮑菇", "副食", "點心", "拼盤", "蛋撻", "起司塔", "海鮮煎餅", "酥炸")
+    ):
         tags.append("副食")
-    if any(k in combined for k in ("可樂", "七喜", "原萃", "茉香柚茶", "飲料", "雪碧", "紅茶", "綠茶", "玉米濃湯")):
+    if ("飲料" in items_summary) if items_summary else any(
+        k in clean for k in ("可樂", "七喜", "原萃", "茉香柚茶", "飲料", "雪碧", "紅茶", "綠茶", "玉米濃湯")
+    ):
         tags.append("飲料")
-    if any(k in combined for k in ("烤雞", "腿排", "BBQ")):
+    if any(k in clean for k in ("烤雞", "腿排", "BBQ烤雞", "醬烤BBQ")):
         tags.append("烤雞")
-    if "雞軟骨" in combined:
+    if "雞軟骨" in clean:
         tags.append("雞軟骨")
-    if "QQ球" in combined:
+    if "QQ球" in clean:
         tags.append("QQ球")
     if "章魚燒" in combined:
         tags.append("章魚燒")
     if any(k in combined for k in ("蛋奶素", "奶素", "五辛素", "全素", "純素", "蔬食")):
         tags.append("素食")
-    if "買一送一" in combined or "買大送大" in combined or "買小送小" in combined:
+    if re.search(r"買一送一|買大送大|買小送小|1\+1|買\s*1\s*個[^送]{0,180}(?:比薩|披薩)[^送]{0,120}送\s*1\s*個[^送]{0,40}(?:比薩|披薩)", combined):
         tags.append("買一送一")
     return tags
 
@@ -482,11 +493,12 @@ def _classify_item_clause(clause: str) -> tuple[str | None, int]:
 
         return label, qty
 
-    has_platter = any(k in c for k in ITEMS_PLATTER_KW)
-    has_pasta = any(k in c for k in ITEMS_PASTA_KW)
-    has_rice = any(k in c for k in ITEMS_RICE_KW)
-    has_side = any(k in c for k in ITEMS_SIDE_KW)
-    has_drink = any(k in c for k in ITEMS_DRINK_KW)
+    c_no_fp = c.replace("白醬炭烤雞肉筆管麵", "筆管麵").replace("炭烤雞肉筆管麵", "筆管麵")
+    has_platter = any(k in c_no_fp for k in ITEMS_PLATTER_KW)
+    has_pasta = any(k in c_no_fp for k in ITEMS_PASTA_KW)
+    has_rice = any(k in c_no_fp for k in ITEMS_RICE_KW)
+    has_side = any(k in c_no_fp for k in ITEMS_SIDE_KW)
+    has_drink = any(k in c_no_fp for k in ITEMS_DRINK_KW)
 
     qty = 1
     m_sel = re.search(r"(?:副食|飲品|飲料|點心|口味)?\s*\d+\s*選\s*(\d+)", c)
@@ -535,10 +547,12 @@ def _normalize_item_segment(seg: str) -> list[str]:
     )
     s = re.sub(r"[\(（\{][^\)）\}]*(?:原價|最高價值|最高市值|原值|現省|再省|省\$|省NT)[^\)）\}]*[\)）\}]", " ", s)
     s = re.sub(r"[，,\s]*(?:特價)?\s*(?:NT)?\$?\s*[\d,]+\s*元?起[！!]?", " ", s)
-    s = re.sub(r"(?:再加碼贈送|再加碼送|加碼贈送|加碼送|再贈送|再送)(?:\s*\d+選\d+\s*)?[:：]?", " + ", s)
-    s = re.sub(r"(?<!外)\s+送\s*", " + ", s)
-    s = re.sub(r"(?<=比薩)送", " + ", s)
-    s = re.sub(r"(?<=披薩)送", " + ", s)
+    s = re.sub(r"(?:再加碼贈送|再加碼送|加碼贈送|加碼送|再贈送|再送|再享好禮|再享)(?:\s*\d+選\d+\s*)?[:：]?", " + ", s)
+    s = re.sub(
+        r"(?<!外)(?<!贈)送(?=\s*(?:\d|一|二|兩|三|四|五|六|七|八|九|BBQ|厚燒|黃金|酥炸|嫩雞|薯金幣|麻糬|巧克力|抹茶|烤雞|可樂|七喜|原萃|玉米|大比薩|小比薩|個人|鬆厚|芝心))",
+        " + ",
+        s,
+    )
     return _split_top_level_clauses(s)
 
 
@@ -665,9 +679,9 @@ def parse_coupon_html(
     partner = _detect_partner(raw_h1, is_official)
     size = _classify_size(f"{title} {cleaned_desc}", price)
     delivery = _detect_delivery(combined)
-    tags = _extract_tags(f"{title} {cleaned_desc}")
     formula = _summarize_formula(cleaned_desc, title)
     items_summary = _extract_items_summary(cleaned_desc, title)
+    tags = _extract_tags(f"{title} {cleaned_desc}", items_summary)
 
     official_img = official_info.get("image") if official_info else None
     og_img = og_m.group(1) if og_m else None
