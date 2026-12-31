@@ -1,5 +1,55 @@
 {
-  "lastCheckedAt": "2026-12-31T08:44:22+08:00",
-  "totalRandomProbes": 2100,
-  "discoveries": []
+  "lastCheckedAt": "2027-01-01T07:41:50+08:00",
+  "totalRandomProbes": 2250,
+  "discoveries": [
+    {
+      "discoveredAt": "2027-01-01T07:41:50+08:00",
+      "code": "27300",
+      "prefixBucket": "27xxx",
+      "title": "神腦國際生日",
+      "price": 598
+    },
+    {
+      "discoveredAt": "2027-01-01T07:41:50+08:00",
+      "code": "27301",
+      "prefixBucket": "27xxx",
+      "title": "長榮航空羊運",
+      "price": 498
+    },
+    {
+      "discoveredAt": "2027-01-01T07:41:50+08:00",
+      "code": "27305",
+      "prefixBucket": "27xxx",
+      "title": "台塑企業派對",
+      "price": 598
+    },
+    {
+      "discoveredAt": "2027-01-01T07:41:50+08:00",
+      "code": "27306",
+      "prefixBucket": "27xxx",
+      "title": "台塑企業章魚",
+      "price": 250
+    },
+    {
+      "discoveredAt": "2027-01-01T07:41:50+08:00",
+      "code": "27307",
+      "prefixBucket": "27xxx",
+      "title": "台塑企業羊運",
+      "price": 520
+    },
+    {
+      "discoveredAt": "2027-01-01T07:41:50+08:00",
+      "code": "27308",
+      "prefixBucket": "27xxx",
+      "title": "中信ATM開運",
+      "price": 498
+    },
+    {
+      "discoveredAt": "2027-01-01T07:41:50+08:00",
+      "code": "27310",
+      "prefixBucket": "27xxx",
+      "title": "中信ATM豪華",
+      "price": 399
+    }
+  ]
 }
