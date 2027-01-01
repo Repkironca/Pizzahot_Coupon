@@ -1,5 +1,7 @@
 # Pizzahot_Coupon｜台灣必勝客優惠碼整理
 
+線上查詢網站：**[https://pizzahot-coupon.repkironca.workers.dev/](https://pizzahot-coupon.repkironca.workers.dev/)**
+
 一個專注於**台灣必勝客（Pizza Hut Taiwan）** 5 碼優惠券的輕量網頁整理工具，涵蓋官網當期活動碼與一般未公開在活動頁上的隱藏合作優惠代碼，提供即時搜尋、餐點分類、食材標籤篩選、價位排序與一鍵複製點餐。
 
 ## 主要功能
@@ -16,6 +18,7 @@
 ├── crawler/                         # Python 3 標準庫資料與圖片抓取腳本
 │   ├── fetch_menu_images.py         # 官網菜單實品照圖庫對應
 │   ├── scan_coupons.py              # 官網活動＋5碼探測＋解析彙整
+│   ├── prerender.py                 # 靜態預渲染（SSG）輸出首頁 HTML 與 sitemap
 │   ├── run.py                       # 執行入口
 │   └── out_of_range_discoveries.json # 非預期號段探測發現紀錄
 ├── site/                            # 靜態網站發佈目錄

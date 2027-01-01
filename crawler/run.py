@@ -10,6 +10,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from crawler.prerender import prerender_site
 from crawler.scan_coupons import run_scan
 
 
@@ -117,6 +118,8 @@ def main() -> int:
             resume=not args.no_resume,
             refresh_all=args.refresh_all,
         )
+        if args.max_m1 == 0:
+            prerender_site(PROJECT_ROOT)
     except Exception as exc:
         print(f"[error] {exc}", file=sys.stderr)
         return 1

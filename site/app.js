@@ -629,8 +629,12 @@ async function loadCouponsData() {
   const loadingEl = document.getElementById('loading-state');
   const errorEl = document.getElementById('error-state');
   const updatedEl = document.getElementById('updated-at');
+  const listEl = document.getElementById('coupon-list');
+  const hasPrerendered = Boolean(listEl && listEl.children && listEl.children.length > 0);
 
-  loadingEl.hidden = false;
+  if (!hasPrerendered) {
+    loadingEl.hidden = false;
+  }
   errorEl.hidden = true;
 
   try {
@@ -651,8 +655,10 @@ async function loadCouponsData() {
     renderList(true);
   } catch {
     loadingEl.hidden = true;
-    errorEl.hidden = false;
-    document.getElementById('result-count').textContent = '載入失敗';
+    if (!hasPrerendered) {
+      errorEl.hidden = false;
+      document.getElementById('result-count').textContent = '載入失敗';
+    }
   }
 }
 

@@ -719,6 +719,52 @@ a {
   background-color: var(--brand-hover);
 }
 
+.seo-catalog {
+  margin-block-start: 32px;
+  padding-block-start: 16px;
+  border-block-start: 1px solid var(--line);
+  font-size: 0.8125rem;
+  color: var(--ink-muted);
+}
+
+.seo-catalog__summary {
+  cursor: pointer;
+  padding-block: 4px;
+  color: var(--ink-sub);
+  font-weight: 500;
+  list-style-position: inside;
+}
+
+.seo-catalog__summary:hover {
+  color: var(--ink);
+}
+
+.seo-catalog__list {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 6px 20px;
+}
+
+.seo-catalog__item {
+  line-height: 1.5;
+  color: var(--ink-sub);
+  font-variant-numeric: tabular-nums;
+}
+
+.seo-catalog__code {
+  font-weight: 700;
+  color: var(--ink);
+  margin-inline-end: 4px;
+}
+
+.seo-catalog__price {
+  color: var(--ink);
+  font-weight: 600;
+}
+
 .site-footer {
   border-block-start: 1px solid var(--line);
   background-color: var(--surface);

@@ -50,7 +50,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add site/data/coupons.json crawler/out_of_range_discoveries.json
+          git add site/data/coupons.json site/index.html site/sitemap.xml crawler/out_of_range_discoveries.json
           if git diff --cached --quiet; then
             echo "No coupon changes to commit."
             exit 0
