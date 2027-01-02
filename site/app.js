@@ -731,6 +731,7 @@ function shouldShowAdOnLoad(cfg) {
 
 function renderAdContent(cfg) {
   const slot = document.getElementById('ad-modal-slot');
+  const shopLink = document.getElementById('ad-modal-shop-link');
   if (!slot) return;
 
   const ad = pickRandomAd(cfg);
@@ -752,15 +753,20 @@ function renderAdContent(cfg) {
       .filter((line) => typeof line === 'string' && line.trim() !== '')
       .map((line) => `<p class="ad-modal__sub-note">${escapeHtml(line)}</p>`)
       .join('');
-    const shopBtnHtml = targetUrl
-      ? `<a class="ad-modal__shop-btn" href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener noreferrer sponsored">前往蝦皮看看</a>`
-      : '';
     const captionHtml =
-      priceLineHtml || noteLinesHtml || shopBtnHtml
-        ? `<div class="ad-modal__caption">${priceLineHtml}${noteLinesHtml}${shopBtnHtml}</div>`
+      priceLineHtml || noteLinesHtml
+        ? `<div class="ad-modal__caption">${priceLineHtml}${noteLinesHtml}</div>`
         : '';
 
     slot.innerHTML = `<div class="ad-modal__media--image">${mediaInner}</div>${captionHtml}`;
+    if (shopLink) {
+      if (targetUrl) {
+        shopLink.href = targetUrl;
+        shopLink.hidden = false;
+      } else {
+        shopLink.hidden = true;
+      }
+    }
     return;
   }
 
@@ -769,6 +775,9 @@ function renderAdContent(cfg) {
       <p class="ad-modal__thunder">${escapeHtml(cfg.placeholderText)}</p>
     </div>
   `;
+  if (shopLink) {
+    shopLink.hidden = true;
+  }
 }
 
 function initAdModal() {
