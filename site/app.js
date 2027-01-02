@@ -666,6 +666,8 @@ function setupModalBehavior(dialog, onClosed) {
   }
 }
 
+let lastAdIndex = -1;
+
 function getAdConfig() {
   const cfg = window.PIZZAHOT_AD_CONFIG || {};
   const mode =
@@ -679,9 +681,35 @@ function getAdConfig() {
     imageUrl: typeof cfg.imageUrl === 'string' ? cfg.imageUrl.trim() : '',
     targetUrl: typeof cfg.targetUrl === 'string' ? cfg.targetUrl.trim() : '',
     altText: cfg.altText || '推薦優惠活動',
+    priceText: typeof cfg.priceText === 'string' ? cfg.priceText.trim() : '',
+    ads: Array.isArray(cfg.ads) ? cfg.ads : [],
+    noteLines: Array.isArray(cfg.noteLines) ? cfg.noteLines : [],
     placeholderText:
       cfg.placeholderText || '創作者認為這裡應該放一個廣告，但她還沒找到廣告：（'
   };
+}
+
+function pickRandomAd(cfg) {
+  const validAds = (Array.isArray(cfg.ads) ? cfg.ads : []).filter(
+    (item) => item && typeof item.imageUrl === 'string' && item.imageUrl.trim() !== ''
+  );
+  if (validAds.length > 0) {
+    let idx = Math.floor(Math.random() * validAds.length);
+    if (validAds.length > 1 && idx === lastAdIndex) {
+      idx = (idx + 1 + Math.floor(Math.random() * (validAds.length - 1))) % validAds.length;
+    }
+    lastAdIndex = idx;
+    return validAds[idx];
+  }
+  if (cfg.imageUrl) {
+    return {
+      imageUrl: cfg.imageUrl,
+      targetUrl: cfg.targetUrl,
+      altText: cfg.altText,
+      priceText: cfg.priceText || ''
+    };
+  }
+  return null;
 }
 
 function shouldShowAdOnLoad(cfg) {
@@ -705,12 +733,34 @@ function renderAdContent(cfg) {
   const slot = document.getElementById('ad-modal-slot');
   if (!slot) return;
 
-  if (cfg.imageUrl) {
-    const imgHtml = `<img src="${escapeHtml(cfg.imageUrl)}" alt="${escapeHtml(cfg.altText)}" width="480" height="360" decoding="async" />`;
-    const inner = cfg.targetUrl
-      ? `<a class="ad-modal__link" href="${escapeHtml(cfg.targetUrl)}" target="_blank" rel="noopener noreferrer sponsored">${imgHtml}</a>`
+  const ad = pickRandomAd(cfg);
+  if (ad) {
+    const imgUrl = String(ad.imageUrl || '').trim();
+    const targetUrl = String(ad.targetUrl || '').trim();
+    const altText = ad.altText || cfg.altText || '推薦優惠活動';
+    const priceText = typeof ad.priceText === 'string' ? ad.priceText.trim() : '';
+
+    const imgHtml = `<img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(altText)}" width="713" height="713" decoding="async" />`;
+    const mediaInner = targetUrl
+      ? `<a class="ad-modal__link" href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener noreferrer sponsored">${imgHtml}</a>`
       : imgHtml;
-    slot.innerHTML = `<div class="ad-modal__media--image">${inner}</div>`;
+
+    const priceLineHtml = priceText
+      ? `<p class="ad-modal__price-note">這是真的蝦皮連結啦 🐈 上次查到的售價是 <strong>${escapeHtml(priceText)}</strong></p>`
+      : '';
+    const noteLinesHtml = (Array.isArray(cfg.noteLines) ? cfg.noteLines : [])
+      .filter((line) => typeof line === 'string' && line.trim() !== '')
+      .map((line) => `<p class="ad-modal__sub-note">${escapeHtml(line)}</p>`)
+      .join('');
+    const shopBtnHtml = targetUrl
+      ? `<a class="ad-modal__shop-btn" href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener noreferrer sponsored">前往蝦皮看看</a>`
+      : '';
+    const captionHtml =
+      priceLineHtml || noteLinesHtml || shopBtnHtml
+        ? `<div class="ad-modal__caption">${priceLineHtml}${noteLinesHtml}${shopBtnHtml}</div>`
+        : '';
+
+    slot.innerHTML = `<div class="ad-modal__media--image">${mediaInner}</div>${captionHtml}`;
     return;
   }
 

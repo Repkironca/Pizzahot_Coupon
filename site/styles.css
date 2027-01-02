@@ -1162,7 +1162,9 @@ dialog.site-modal::backdrop {
 /* 進站廣告視窗：圖片模式 vs 空白雷霆字體佔位 */
 .ad-modal__media--image {
   background-color: #ffffff;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 1 / 1;
+  max-block-size: 46dvb;
+  inline-size: 100%;
   min-block-size: 0;
   overflow: hidden;
   display: flex;
@@ -1171,7 +1173,9 @@ dialog.site-modal::backdrop {
 }
 
 .ad-modal__link {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   inline-size: 100%;
   block-size: 100%;
 }
@@ -1180,8 +1184,55 @@ dialog.site-modal::backdrop {
   display: block;
   inline-size: 100%;
   block-size: 100%;
-  max-block-size: 64dvb;
   object-fit: contain;
+}
+
+.ad-modal__caption {
+  padding: 12px 16px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: center;
+  background-color: var(--surface);
+  border-block-start: 1px solid var(--line-soft);
+}
+
+.ad-modal__price-note {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.ad-modal__price-note strong {
+  color: var(--brand);
+  font-variant-numeric: tabular-nums;
+}
+
+.ad-modal__sub-note {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--ink-sub);
+}
+
+.ad-modal__shop-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-block-start: 8px;
+  inline-size: 100%;
+  block-size: 40px;
+  border-radius: 6px;
+  background-color: var(--brand);
+  color: #ffffff;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.ad-modal__shop-btn:hover {
+  background-color: var(--brand-hover);
 }
 
 .ad-modal__media--blank {
@@ -1212,23 +1263,23 @@ dialog.site-modal::backdrop {
 
 .ad-modal__footer {
   margin: 0;
-  padding: 12px 16px;
-  border-block-start: 1px solid var(--line-soft);
+  padding: 10px 16px 12px;
 }
 
 .ad-modal__cta {
   inline-size: 100%;
-  block-size: 40px;
-  border: 0;
+  block-size: 38px;
+  border: 1px solid var(--line);
   border-radius: 6px;
-  background-color: var(--brand);
-  color: #ffffff;
+  background-color: #f3f4f6;
+  color: #374151;
   font-size: 0.875rem;
   font-weight: 600;
 }
 
 .ad-modal__cta:hover {
-  background-color: var(--brand-hover);
+  background-color: #e5e7eb;
+  color: var(--ink);
 }
 
 /* 優惠券明細視窗 */
