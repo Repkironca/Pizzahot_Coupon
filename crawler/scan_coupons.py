@@ -24,18 +24,16 @@ PIZZAHUT_HOST = "www.pizzahut.com.tw"
 PROMO_PATH = "/promotions/?mode=cpSch&type=plu"
 
 CORE_FULL_RANGES: list[tuple[int, int]] = [
-    (15590, 15850),
-    (16000, 16650),
-    (17000, 17050),
+    (16000, 16999),
+    (17000, 17499),
     (26250, 26999),
-    (27000, 27050),
-    (91100, 91150),
-    (92000, 92150),
-    (93000, 93100),
-    (94000, 94820),
+    (27000, 27999),
+    (92000, 92050),
+    (93000, 93080),
+    (94150, 94320),
 ]
 
-TRAILING_PREFIXES = (15, 16, 17, 26, 27, 91, 92, 93, 94)
+TRAILING_PREFIXES = (15, 16, 17, 26, 27, 28, 91, 92, 93, 94)
 
 KNOWN_PARTNERS = (
     "官網活動",
@@ -372,6 +370,60 @@ def _extract_tags(combined: str, items_summary: str = "") -> list[str]:
     return tags
 
 
+FLAVOR_RULES: list[tuple[str, tuple[str, ...]]] = [
+    ("和風章魚燒", ("和風章魚燒", "丸勝日式章魚燒")),
+    ("彩蔬鮮菇", ("彩蔬鮮菇",)),
+    ("炙燒明太子嫩雞", ("炙燒明太子嫩雞",)),
+    ("超級總匯", ("超級總匯",)),
+    ("鐵板雙牛", ("鐵板雙牛",)),
+    ("超級夏威夷", ("超級夏威夷",)),
+    ("日式照燒雞", ("日式照燒雞",)),
+    ("夏威夷", ("夏威夷",)),
+    ("韓式泡菜豬五花", ("韓式泡菜豬五花", "泡菜豬五花", "韓式泡菜五花")),
+    ("炙燒豬肉總匯", ("炙燒豬肉總匯",)),
+    ("四小福", ("四小福",)),
+    ("蒜香起司燻雞培根", ("蒜香起司燻雞培根",)),
+    ("火辣辣墨西哥", ("火辣辣墨西哥",)),
+    ("松露蕈菇起司丁", ("松露蕈菇起司丁", "松露蕈菇起司", "松露起司丁")),
+    ("香濃蒜香海鮮", ("香濃蒜香海鮮",)),
+    ("法式海陸盛宴", ("法式海陸盛宴",)),
+    ("千島海鮮盛宴", ("千島海鮮盛宴",)),
+    ("雙層美式臘腸", ("雙層美式臘腸",)),
+    ("熱帶鳳梨海鮮總匯", ("熱帶鳳梨海鮮總匯",)),
+    ("松露金薯雙起司", ("松露金薯雙起司",)),
+    ("醬燒鮮蛤田園", ("醬燒鮮蛤田園",)),
+    ("經典海鮮四重奏", ("經典海鮮四重奏",)),
+    ("韓風醬烤雪花牛", ("韓風醬烤雪花牛", "韓式醬烤雪花牛")),
+    ("松露干貝鮮蝦起司", ("松露干貝鮮蝦起司",)),
+    ("BBQ黃金嫩雞", ("BBQ黃金嫩雞",)),
+    ("起司燻雞菠菜", ("起司燻雞菠菜", "燻雞菠菜")),
+    ("經典費城起司牛肉", ("經典費城起司牛肉", "經典費城起司牛", "費城牛肉起司")),
+    ("義式培根黃金薯", ("義式培根黃金薯", "義式培根薯金幣")),
+    ("五重起司蒜香雞", ("五重起司蒜香雞",)),
+    ("松露海鮮起司", ("松露海鮮起司", "松露海鮮")),
+    ("霸王雙雞", ("霸王雙雞",)),
+]
+
+
+def _extract_flavors(combined: str) -> list[str]:
+    """Return canonical pizza flavors explicitly listed in a coupon."""
+    flavors: list[str] = []
+    for canonical, aliases in FLAVOR_RULES:
+        haystack = combined
+        if canonical == "夏威夷":
+            haystack = haystack.replace("超級夏威夷", "")
+        elif canonical == "松露海鮮起司":
+            haystack = haystack.replace("松露干貝鮮蝦起司", "")
+        if any(alias in haystack for alias in aliases):
+            flavors.append(canonical)
+    return flavors
+
+
+def _has_open_flavor(text: str) -> bool:
+    """Return True when a coupon allows any flavor under a price cap."""
+    return bool(re.search(r"限(?:定)?\s*(?:NT)?\$?\s*\d+\s*元?\s*(?:\(含\)|含)?\s*以下|20種以上口味任選", text))
+
+
 ITEMS_CN_NUM = {"一": 1, "二": 2, "兩": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
 ITEMS_SIDE_KW = (
     "烤雞", "腿排", "雞軟骨", "薯金幣", "QQ球", "鱈魚塊", "芝心腸", "蝦球",
@@ -591,7 +643,16 @@ def _extract_items_summary(cleaned_desc: str, title: str = "") -> str:
             re.search(r"^\d+\s*[個份]|^(?:飲品|副食|飲料)", z)
             for z in stripped_zones
         )
-        if (zones_have_items and not header_has_item) or all_zones_define_items:
+        header_bogo = bool(re.search(r"買小送小|買大送大|買大送小", header))
+        if header_bogo:
+            expanded = (
+                header.replace("買大送大", "2個大比薩")
+                .replace("買大送小", "1個大比薩+1個小比薩")
+                .replace("買小送小", "2個小比薩")
+            )
+            zone_clauses = stripped_zones
+            clauses_text = expanded
+        elif (zones_have_items and not header_has_item) or all_zones_define_items:
             zone_clauses = stripped_zones
             clauses_text = ""
         else:
@@ -650,20 +711,22 @@ def parse_coupon_html(
     desc_m = re.search(r'<div[^>]+class="[^"]*\bdescTop\b[^"]*"[^>]*>([\s\S]*?)</div>', raw_html, re.IGNORECASE)
     og_m = re.search(r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)["\']', raw_html, re.IGNORECASE)
 
-    if not price_m:
+    raw_h1 = _clean_text(h1_m.group(1)) if h1_m else (official_info.get("alt", "") if official_info else "")
+    raw_desc = _clean_text(desc_m.group(1)) if desc_m else ""
+    if not raw_h1 and not desc_m:
         return None
-    price_digits = re.sub(r"[^\d]", "", _clean_text(price_m.group(1)))
+
+    price_digits = re.sub(r"[^\d]", "", _clean_text(price_m.group(1))) if price_m else ""
+    if not price_digits:
+        fallback_m = re.search(r"(?:NT)?\$\s*([\d,]+)\s*元?\s*起", raw_desc)
+        if fallback_m:
+            price_digits = fallback_m.group(1).replace(",", "")
     if not price_digits:
         return None
     price = int(price_digits)
     if price <= 0 or price > 20000:
         return None
 
-    raw_h1 = _clean_text(h1_m.group(1)) if h1_m else (official_info.get("alt", "") if official_info else "")
-    if not raw_h1 and not desc_m:
-        return None
-
-    raw_desc = _clean_text(desc_m.group(1)) if desc_m else ""
     cleaned_desc = _strip_boilerplate(raw_desc)
     combined = f"{raw_h1} {raw_desc}"
 
@@ -682,6 +745,8 @@ def parse_coupon_html(
     formula = _summarize_formula(cleaned_desc, title)
     items_summary = _extract_items_summary(cleaned_desc, title)
     tags = _extract_tags(f"{title} {cleaned_desc}", items_summary)
+    flavors = _extract_flavors(f"{title} {cleaned_desc}")
+    open_flavor = _has_open_flavor(cleaned_desc)
 
     official_img = official_info.get("image") if official_info else None
     og_img = og_m.group(1) if og_m else None
@@ -702,6 +767,8 @@ def parse_coupon_html(
         "itemsSummary": items_summary,
         "description": cleaned_desc or title,
         "tags": tags,
+        "flavors": flavors,
+        "openFlavor": open_flavor,
     }
 
 
@@ -881,7 +948,7 @@ def run_scan(
         neighbors: list[str] = []
         for code_str in hit_codes:
             center = int(code_str)
-            for offset in range(-10, 11):
+            for offset in range(-25, 26):
                 cand = center + offset
                 if 10000 <= cand <= 99999:
                     cand_s = f"{cand:05d}"
@@ -985,12 +1052,19 @@ def run_scan(
     # Fetch menu photo catalog right before Stage 2 parsing
     catalog = fetch_menu_catalog()
 
-    # Stage 2: Fetch step_2 HTML only for confirmed alive codes
+    # Stage 2: Fetch step_2 HTML only for confirmed alive codes (reuse known records when not refresh_all)
     sorted_alive = sorted(alive_map.keys())
-    if mode == "incremental" and not refresh_all:
+    if not refresh_all:
         for code in sorted_alive:
             if code in existing_by_code and code not in official_map and code not in details_map:
-                details_map[code] = existing_by_code[code]
+                rec = dict(existing_by_code[code])
+                cleaned_desc = rec.get("description", "")
+                title = rec.get("title", "")
+                rec["itemsSummary"] = _extract_items_summary(cleaned_desc, title)
+                rec["tags"] = _extract_tags(f"{title} {cleaned_desc}", rec["itemsSummary"])
+                rec["flavors"] = _extract_flavors(f"{title} {cleaned_desc}")
+                rec["openFlavor"] = _has_open_flavor(cleaned_desc)
+                details_map[code] = rec
 
     pending_step2 = [c for c in sorted_alive if c not in details_map]
     print(
@@ -1023,6 +1097,9 @@ def run_scan(
             if parsed:
                 consecutive_unparseable = 0
                 details_map[code] = parsed
+            elif "descTop" in html_text:
+                # Valid step_2 template (e.g. variable-price or no-price promo); not a schema outage.
+                consecutive_unparseable = 0
             else:
                 consecutive_unparseable += 1
                 if consecutive_unparseable >= CONSECUTIVE_UNPARSEABLE_LIMIT:

@@ -3,6 +3,17 @@ const AD_DISMISSED_AT_KEY = 'pizzahot_ad_dismissed_at';
 const FAVORITES_KEY = 'pizzahot_favorites';
 const BATCH_SIZE = 36;
 
+const CRUST_OPTIONS = ['芝心', '鬆厚', '個人薄披薩', '個人軟歐披薩', '火山熔岩'];
+const EXTRA_OPTIONS = [
+  { id: '薯金幣', label: '薯金幣' },
+  { id: '德國芝心腸', label: '德國芝心腸' },
+  { id: '鱈魚塊', label: '鱈魚塊' },
+  { id: '雞柳條', label: '雞柳條' },
+  { id: '拼盤', label: '拼盤' },
+  { id: '筆管麵', label: '筆管麵' },
+  { id: '燉飯', label: '燉飯' }
+];
+
 const state = {
   coupons: [],
   updatedAt: null,
@@ -14,8 +25,21 @@ const state = {
   sort: 'discount',
   favoritesOnly: false,
   tags: new Set(),
+  flavors: new Set(),
+  flavorMode: 'all',
+  includeOpenFlavor: false,
+  crusts: new Set(),
+  extras: new Set(),
   visibleLimit: BATCH_SIZE,
   favorites: loadFavorites()
+};
+
+const moreDraft = {
+  flavors: new Set(),
+  flavorMode: 'all',
+  includeOpenFlavor: false,
+  crusts: new Set(),
+  extras: new Set()
 };
 
 function loadFavorites() {
@@ -73,7 +97,8 @@ function buildSearchText(coupon) {
     coupon.itemsSummary,
     coupon.formula,
     coupon.description,
-    Array.isArray(coupon.tags) ? coupon.tags.join(' ') : ''
+    Array.isArray(coupon.tags) ? coupon.tags.join(' ') : '',
+    Array.isArray(coupon.flavors) ? coupon.flavors.join(' ') : ''
   ]
     .join(' ')
     .toLowerCase();
@@ -89,8 +114,57 @@ function matchesSelectedTags(coupon) {
   return true;
 }
 
-function getFilteredCoupons() {
+function matchesCrust(coupon, crust) {
+  return String(coupon.itemsSummary || '').includes(crust);
+}
+
+function matchesExtra(coupon, extra) {
+  const summary = String(coupon.itemsSummary || '');
+  const desc = String(coupon.description || '').replaceAll('義式培根薯金幣', '');
+  if (extra === '拼盤' || extra === '筆管麵' || extra === '燉飯') {
+    return summary.includes(extra) || desc.includes(extra);
+  }
+  return desc.includes(extra);
+}
+
+function matchesMoreFilters(coupon, draft = state) {
+  if (draft.flavors.size > 0) {
+    const couponFlavors = Array.isArray(coupon.flavors) ? coupon.flavors : [];
+    const selected = [...draft.flavors];
+    const flavorMatched =
+      draft.flavorMode === 'any'
+        ? selected.some((fl) => couponFlavors.includes(fl))
+        : selected.every((fl) => couponFlavors.includes(fl));
+    if (!flavorMatched && !(draft.includeOpenFlavor && coupon.openFlavor)) {
+      return false;
+    }
+  }
+
+  if (draft.crusts.size > 0) {
+    const selectedCrusts = [...draft.crusts];
+    if (!selectedCrusts.some((cr) => matchesCrust(coupon, cr))) {
+      return false;
+    }
+  }
+
+  if (draft.extras.size > 0) {
+    for (const ex of draft.extras) {
+      if (!matchesExtra(coupon, ex)) {
+        return false;
+      }
+    }
+  }
+
+  return true;
+}
+
+function getMoreFilterCount(src = state) {
+  return src.flavors.size + src.crusts.size + src.extras.size;
+}
+
+function getFilteredCoupons(overrideMore = null) {
   const q = state.search.trim().toLowerCase();
+  const moreCriteria = overrideMore || state;
 
   const filtered = state.coupons.filter((c) => {
     if (state.size !== 'all' && c.size !== state.size) return false;
@@ -103,6 +177,7 @@ function getFilteredCoupons() {
       if (!searchableText.includes(q)) return false;
     }
     if (!matchesSelectedTags(c)) return false;
+    if (!matchesMoreFilters(c, moreCriteria)) return false;
 
     return true;
   });
@@ -133,7 +208,8 @@ function hasActiveFilters() {
     state.hiddenOnly ||
     state.budget !== 'all' ||
     state.favoritesOnly ||
-    state.tags.size > 0
+    state.tags.size > 0 ||
+    getMoreFilterCount(state) > 0
   );
 }
 
@@ -344,6 +420,142 @@ async function copyCouponCode(code) {
   }
 }
 
+function updateMoreFilterIndicators() {
+  const moreBtn = document.getElementById('more-filters-btn');
+  const activeBar = document.getElementById('active-more-bar');
+  const count = getMoreFilterCount(state);
+
+  if (moreBtn) {
+    moreBtn.textContent = count > 0 ? `更多 (${count})` : '更多';
+    moreBtn.classList.toggle('is-active', count > 0);
+  }
+
+  if (!activeBar) return;
+  if (count === 0) {
+    activeBar.innerHTML = '';
+    activeBar.hidden = true;
+    return;
+  }
+
+  const chips = [];
+  if (state.flavors.size > 1) {
+    chips.push(
+      `<span class="active-more-mode">口味：${state.flavorMode === 'any' ? '任一符合' : '同時包含'}</span>`
+    );
+  }
+  for (const fl of state.flavors) {
+    const esc = escapeHtml(fl);
+    chips.push(
+      `<button type="button" class="active-more-chip" data-remove-kind="flavor" data-remove-value="${esc}" aria-label="移除口味 ${esc}">${esc}<span class="active-more-chip__x" aria-hidden="true">×</span></button>`
+    );
+  }
+  if (state.flavors.size > 0 && state.includeOpenFlavor) {
+    chips.push(
+      `<button type="button" class="active-more-chip" data-remove-kind="open" data-remove-value="1" aria-label="移除含任選券">含價位任選<span class="active-more-chip__x" aria-hidden="true">×</span></button>`
+    );
+  }
+  for (const cr of state.crusts) {
+    const esc = escapeHtml(cr);
+    chips.push(
+      `<button type="button" class="active-more-chip" data-remove-kind="crust" data-remove-value="${esc}" aria-label="移除餅皮 ${esc}">${esc}<span class="active-more-chip__x" aria-hidden="true">×</span></button>`
+    );
+  }
+  for (const ex of state.extras) {
+    const esc = escapeHtml(ex);
+    chips.push(
+      `<button type="button" class="active-more-chip" data-remove-kind="extra" data-remove-value="${esc}" aria-label="移除條件 ${esc}">${esc}<span class="active-more-chip__x" aria-hidden="true">×</span></button>`
+    );
+  }
+
+  activeBar.innerHTML = chips.join('');
+  activeBar.hidden = false;
+}
+
+function getAvailableFlavors() {
+  const counts = new Map();
+  for (const c of state.coupons) {
+    const list = Array.isArray(c.flavors) ? c.flavors : [];
+    for (const fl of list) {
+      counts.set(fl, (counts.get(fl) || 0) + 1);
+    }
+  }
+  return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh-Hant'));
+}
+
+function renderMoreModalDraft() {
+  const flavorListEl = document.getElementById('more-flavor-list');
+  const crustListEl = document.getElementById('more-crust-list');
+  const extraListEl = document.getElementById('more-extra-list');
+  const openCheckbox = document.getElementById('more-include-open');
+  const applyBtn = document.getElementById('more-apply-btn');
+
+  for (const btn of document.querySelectorAll('[data-flavor-mode]')) {
+    const active = btn.dataset.flavorMode === moreDraft.flavorMode;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+  }
+
+  if (openCheckbox) {
+    openCheckbox.checked = moreDraft.includeOpenFlavor;
+  }
+
+  if (flavorListEl) {
+    const flavorEntries = getAvailableFlavors();
+    flavorListEl.innerHTML = flavorEntries
+      .map(([name, count]) => {
+        const esc = escapeHtml(name);
+        const pressed = moreDraft.flavors.has(name) ? 'true' : 'false';
+        return `<button type="button" class="more-chip" data-more-kind="flavor" data-more-value="${esc}" aria-pressed="${pressed}"><span>${esc}</span><span class="more-chip__count">${count}</span></button>`;
+      })
+      .join('');
+  }
+
+  if (crustListEl) {
+    crustListEl.innerHTML = CRUST_OPTIONS.map((name) => {
+      const count = state.coupons.filter((c) => matchesCrust(c, name)).length;
+      if (count === 0) return '';
+      const esc = escapeHtml(name);
+      const pressed = moreDraft.crusts.has(name) ? 'true' : 'false';
+      return `<button type="button" class="more-chip" data-more-kind="crust" data-more-value="${esc}" aria-pressed="${pressed}"><span>${esc}</span><span class="more-chip__count">${count}</span></button>`;
+    }).join('');
+  }
+
+  if (extraListEl) {
+    extraListEl.innerHTML = EXTRA_OPTIONS.map(({ id, label }) => {
+      const count = state.coupons.filter((c) => matchesExtra(c, id)).length;
+      if (count === 0) return '';
+      const idEsc = escapeHtml(id);
+      const labelEsc = escapeHtml(label);
+      const pressed = moreDraft.extras.has(id) ? 'true' : 'false';
+      return `<button type="button" class="more-chip" data-more-kind="extra" data-more-value="${idEsc}" aria-pressed="${pressed}"><span>${labelEsc}</span><span class="more-chip__count">${count}</span></button>`;
+    }).join('');
+  }
+
+  if (applyBtn) {
+    const previewCount = state.loaded ? getFilteredCoupons(moreDraft).length : 0;
+    applyBtn.textContent = state.loaded ? `套用篩選（符合 ${previewCount} 筆）` : '套用篩選';
+  }
+}
+
+function openMoreFilterModal() {
+  const dialog = document.getElementById('more-filter-modal');
+  const moreBtn = document.getElementById('more-filters-btn');
+  if (!dialog) return;
+
+  moreDraft.flavors = new Set(state.flavors);
+  moreDraft.flavorMode = state.flavorMode;
+  moreDraft.includeOpenFlavor = state.includeOpenFlavor;
+  moreDraft.crusts = new Set(state.crusts);
+  moreDraft.extras = new Set(state.extras);
+
+  renderMoreModalDraft();
+  dialog.removeAttribute('data-closing');
+  if (moreBtn) moreBtn.setAttribute('aria-expanded', 'true');
+  if (!dialog.open) {
+    dialog.showModal();
+  }
+}
+
 function resetAllFilters() {
   state.search = '';
   state.size = 'all';
@@ -351,6 +563,11 @@ function resetAllFilters() {
   state.budget = 'all';
   state.favoritesOnly = false;
   state.tags.clear();
+  state.flavors.clear();
+  state.flavorMode = 'all';
+  state.includeOpenFlavor = false;
+  state.crusts.clear();
+  state.extras.clear();
 
   document.getElementById('search-input').value = '';
   document.getElementById('hidden-only-checkbox').checked = false;
@@ -363,10 +580,11 @@ function resetAllFilters() {
     btn.setAttribute('aria-pressed', active ? 'true' : 'false');
   }
 
-  for (const btn of document.querySelectorAll('.tag-btn')) {
+  for (const btn of document.querySelectorAll('.tag-btn[data-tag]')) {
     btn.setAttribute('aria-pressed', 'false');
   }
 
+  updateMoreFilterIndicators();
   renderList(true);
 }
 
@@ -695,7 +913,7 @@ function bindEvents() {
     renderList(true);
   });
 
-  for (const btn of document.querySelectorAll('.tag-btn')) {
+  for (const btn of document.querySelectorAll('.tag-btn[data-tag]')) {
     btn.addEventListener('click', () => {
       const tag = btn.dataset.tag;
       if (state.tags.has(tag)) {
@@ -705,6 +923,27 @@ function bindEvents() {
         state.tags.add(tag);
         btn.setAttribute('aria-pressed', 'true');
       }
+      renderList(true);
+    });
+  }
+
+  const moreBtn = document.getElementById('more-filters-btn');
+  if (moreBtn) {
+    moreBtn.addEventListener('click', openMoreFilterModal);
+  }
+
+  const activeMoreBar = document.getElementById('active-more-bar');
+  if (activeMoreBar) {
+    activeMoreBar.addEventListener('click', (e) => {
+      const chip = e.target.closest('[data-remove-kind]');
+      if (!chip) return;
+      const kind = chip.dataset.removeKind;
+      const value = chip.dataset.removeValue;
+      if (kind === 'flavor') state.flavors.delete(value);
+      else if (kind === 'open') state.includeOpenFlavor = false;
+      else if (kind === 'crust') state.crusts.delete(value);
+      else if (kind === 'extra') state.extras.delete(value);
+      updateMoreFilterIndicators();
       renderList(true);
     });
   }
@@ -760,6 +999,72 @@ function bindEvents() {
         copyCouponCode(copyTrigger.dataset.copyCode);
       }
     });
+  }
+
+  const moreDialog = document.getElementById('more-filter-modal');
+  if (moreDialog) {
+    setupModalBehavior(moreDialog, () => {
+      const btn = document.getElementById('more-filters-btn');
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    });
+
+    moreDialog.addEventListener('click', (e) => {
+      const modeBtn = e.target.closest('[data-flavor-mode]');
+      if (modeBtn) {
+        moreDraft.flavorMode = modeBtn.dataset.flavorMode;
+        renderMoreModalDraft();
+        return;
+      }
+
+      const chip = e.target.closest('[data-more-kind]');
+      if (chip) {
+        const kind = chip.dataset.moreKind;
+        const value = chip.dataset.moreValue;
+        const targetSet =
+          kind === 'flavor'
+            ? moreDraft.flavors
+            : kind === 'crust'
+              ? moreDraft.crusts
+              : moreDraft.extras;
+        if (targetSet.has(value)) targetSet.delete(value);
+        else targetSet.add(value);
+        renderMoreModalDraft();
+      }
+    });
+
+    const openCheckbox = document.getElementById('more-include-open');
+    if (openCheckbox) {
+      openCheckbox.addEventListener('change', (e) => {
+        moreDraft.includeOpenFlavor = e.target.checked;
+        renderMoreModalDraft();
+      });
+    }
+
+    const clearBtn = document.getElementById('more-clear-btn');
+    if (clearBtn) {
+      clearBtn.addEventListener('click', () => {
+        moreDraft.flavors.clear();
+        moreDraft.flavorMode = 'all';
+        moreDraft.includeOpenFlavor = false;
+        moreDraft.crusts.clear();
+        moreDraft.extras.clear();
+        renderMoreModalDraft();
+      });
+    }
+
+    const applyBtn = document.getElementById('more-apply-btn');
+    if (applyBtn) {
+      applyBtn.addEventListener('click', () => {
+        state.flavors = new Set(moreDraft.flavors);
+        state.flavorMode = moreDraft.flavorMode;
+        state.includeOpenFlavor = moreDraft.includeOpenFlavor;
+        state.crusts = new Set(moreDraft.crusts);
+        state.extras = new Set(moreDraft.extras);
+        updateMoreFilterIndicators();
+        renderList(true);
+        closeTopLayer(moreDialog);
+      });
+    }
   }
 }
 
