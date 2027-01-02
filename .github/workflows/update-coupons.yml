@@ -20,12 +20,18 @@ on:
         default: false
         type: boolean
 
-permissions:
-  contents: write
+permissions: {}
+
+concurrency:
+  group: update-coupons
+  cancel-in-progress: false
 
 jobs:
   update-coupons:
     runs-on: ubuntu-latest
+    timeout-minutes: 55
+    permissions:
+      contents: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7

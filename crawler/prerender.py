@@ -18,9 +18,23 @@ import math
 import re
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 BATCH_SIZE = 36
+_ALLOWED_IMG_HOSTS = {"img.pizzahut.com.tw", "image.pizzahut.com.tw"}
+
+
+def _safe_pizzahut_img(url: Any) -> str:
+    raw = "" if url is None else str(url).strip()
+    if not raw:
+        return ""
+    try:
+        parsed = urlparse(raw)
+    except ValueError:
+        return ""
+    if parsed.scheme.lower() != "https" or (parsed.hostname or "").lower() not in _ALLOWED_IMG_HOSTS:
+        return ""
+    return raw
 
 
 def _esc(val: Any) -> str:
@@ -72,7 +86,7 @@ def _render_card(coupon: dict[str, Any], index: int) -> str:
     badge_label = "隱藏碼" if is_hidden else "官網"
     code_esc = _esc(coupon.get("code", ""))
     title_esc = _esc(coupon.get("title", ""))
-    img_esc = _esc(coupon.get("image", ""))
+    img_esc = _esc(_safe_pizzahut_img(coupon.get("image", "")))
     partner_esc = _esc(coupon.get("partner") or "")
     loading_attr = "eager" if index < 6 else "lazy"
     items_summary = coupon.get("itemsSummary") or ""

@@ -46,7 +46,8 @@ function loadFavorites() {
   try {
     const raw = localStorage.getItem(FAVORITES_KEY);
     const arr = raw ? JSON.parse(raw) : [];
-    return new Set(Array.isArray(arr) ? arr : []);
+    if (!Array.isArray(arr)) return new Set();
+    return new Set(arr.filter((v) => typeof v === 'string' && /^\d{4,6}$/.test(v)));
   } catch {
     return new Set();
   }
@@ -213,6 +214,34 @@ function hasActiveFilters() {
   );
 }
 
+const ALLOWED_COUPON_IMG_HOSTS = new Set(['img.pizzahut.com.tw', 'image.pizzahut.com.tw']);
+
+function sanitizeHttpsUrl(raw, allowedHosts = null) {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.startsWith('//')) return '';
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return '';
+  }
+  if (parsed.protocol !== 'https:') return '';
+  if (allowedHosts && !allowedHosts.has(parsed.hostname.toLowerCase())) {
+    return '';
+  }
+  return parsed.href;
+}
+
+function sanitizeAdImageUrl(raw) {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (/^\.\/ads\/[A-Za-z0-9._-]+\.(?:jpg|jpeg|png|webp|gif)$/i.test(trimmed)) {
+    return trimmed;
+  }
+  return sanitizeHttpsUrl(trimmed);
+}
+
 function escapeHtml(str) {
   return String(str)
     .replaceAll('&', '&amp;')
@@ -223,16 +252,22 @@ function escapeHtml(str) {
 }
 
 function renderPricingHtml(coupon, priceClass, msrpClass, discountClass) {
-  const discountText = formatTaiwanDiscount(coupon);
-  const msrpHtml = coupon.msrp
-    ? `<del class="${msrpClass}">原價 $${coupon.msrp}</del>`
-    : '';
+  const priceNum = Number(coupon.price);
+  const safePrice = Number.isFinite(priceNum) && priceNum > 0 ? Math.trunc(priceNum) : 0;
+  const msrpNum = Number(coupon.msrp);
+  const safeMsrp = Number.isFinite(msrpNum) && msrpNum > 0 ? Math.trunc(msrpNum) : 0;
+  const discountText =
+    safePrice > 0 && safeMsrp > safePrice
+      ? formatTaiwanDiscount({ price: safePrice, msrp: safeMsrp })
+      : null;
+  const msrpHtml =
+    safeMsrp > 0 ? `<del class="${msrpClass}">原價 $${safeMsrp}</del>` : '';
   const discountHtml = discountText
     ? `<span class="${discountClass}">${escapeHtml(discountText)}</span>`
     : '';
 
   return `
-    <span class="${priceClass}">$${coupon.price}</span>
+    <span class="${priceClass}">$${safePrice}</span>
     ${msrpHtml}
     ${discountHtml}
   `;
@@ -261,7 +296,7 @@ function renderCard(coupon, index) {
         >
           <img
             class="deal-card__img"
-            src="${escapeHtml(coupon.image)}"
+            src="${escapeHtml(sanitizeHttpsUrl(coupon.image, ALLOWED_COUPON_IMG_HOSTS))}"
             alt="${titleEscaped}"
             width="460"
             height="340"
@@ -736,8 +771,17 @@ function renderAdContent(cfg) {
 
   const ad = pickRandomAd(cfg);
   if (ad) {
-    const imgUrl = String(ad.imageUrl || '').trim();
-    const targetUrl = String(ad.targetUrl || '').trim();
+    const imgUrl = sanitizeAdImageUrl(ad.imageUrl);
+    const targetUrl = sanitizeHttpsUrl(ad.targetUrl);
+    if (!imgUrl) {
+      slot.innerHTML = `
+        <div class="ad-modal__media--blank">
+          <p class="ad-modal__thunder">${escapeHtml(cfg.placeholderText)}</p>
+        </div>
+      `;
+      if (shopLink) shopLink.hidden = true;
+      return;
+    }
     const altText = ad.altText || cfg.altText || '推薦優惠活動';
     const priceText = typeof ad.priceText === 'string' ? ad.priceText.trim() : '';
 
@@ -857,7 +901,7 @@ function openDetailModal(code) {
     <div class="detail-summary">
       <img
         class="detail-summary__img"
-        src="${escapeHtml(coupon.image)}"
+        src="${escapeHtml(sanitizeHttpsUrl(coupon.image, ALLOWED_COUPON_IMG_HOSTS))}"
         alt="${escapeHtml(coupon.title)}"
         width="124"
         height="93"

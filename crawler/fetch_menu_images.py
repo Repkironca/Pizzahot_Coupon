@@ -5,8 +5,24 @@ from __future__ import annotations
 import html
 import re
 import ssl
+import urllib.parse
 import urllib.request
 from typing import Any
+
+ALLOWED_IMAGE_HOSTS = {"img.pizzahut.com.tw", "image.pizzahut.com.tw"}
+
+
+def is_allowed_pizzahut_image_url(url: str | None) -> bool:
+    if not url or not isinstance(url, str):
+        return False
+    try:
+        parsed = urllib.parse.urlparse(url.strip())
+    except ValueError:
+        return False
+    return (
+        parsed.scheme.lower() == "https"
+        and (parsed.hostname or "").lower() in ALLOWED_IMAGE_HOSTS
+    )
 
 USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -222,11 +238,16 @@ def pick_image_for_coupon(
     catalog: dict[str, Any],
 ) -> str:
     """Select the most fitting official Pizza Hut photo for a coupon."""
-    if official_img:
-        return official_img
+    if is_allowed_pizzahut_image_url(official_img):
+        return official_img.strip()
 
-    if og_img and "/dynamic/products/" in og_img and "default" not in og_img.lower() and "logo" not in og_img.lower():
-        return og_img
+    if (
+        is_allowed_pizzahut_image_url(og_img)
+        and "/dynamic/products/" in og_img
+        and "default" not in og_img.lower()
+        and "logo" not in og_img.lower()
+    ):
+        return og_img.strip()
 
     combined = f"{title} {description}"
     code_num = int(code) if code.isdigit() else 0
